@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.15.1
+- Fixed: players showed up twice (e.g. two "Upgrades for Inquisitor" groups). WoW Forever spreads players over changing
+  internal server parts and sometimes reports no realm right after login, so "Name-Realm" made two entries out of one
+  player. Friendsmith now identifies characters by name only; existing duplicates are merged automatically on login.
+
 ## 0.15.0
 - **Classic look:** in *Settings → Window → Look* you can switch Friendsmith between the modern look and a classic
   Blizzard look (dialog frame, gold accents, red buttons). Takes effect after a reload.

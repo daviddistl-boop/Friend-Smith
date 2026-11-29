@@ -107,7 +107,7 @@ local function ResolveKey(name)
     for key in pairs(FriendsmithDB.chars) do
         if ns.SameName(key, name) then return key end
     end
-    return (ns.NormalizeName and ns.NormalizeName(name)) or name
+    return ns.Canon(name)
 end
 ns.ResolveKey = ResolveKey
 

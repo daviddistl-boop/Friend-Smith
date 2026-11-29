@@ -43,13 +43,77 @@ function ns.ShortName(key)
     return ((key or "?"):gsub("%-[^%-]*$", ""))
 end
 
+-- Schluessel eines Charakters = nur der Name. WoW Forever verteilt Spieler auf wechselnde interne
+-- Server-Teile ("CAMWOWEU5Realm8PvP", "…Realm4PvP") und liefert kurz nach dem Login manchmal gar keinen
+-- Realm – mit Realm im Schluessel wurde aus einem Spieler schnell zwei.
+function ns.Canon(key)
+    if type(key) ~= "string" then return key end
+    return (key:gsub("%-.*$", ""))
+end
+
 function ns.PlayerKey()
-    local name = UnitName("player") or "?"
-    local realm = GetNormalizedRealmName and GetNormalizedRealmName()
-    if not realm or realm == "" then
-        realm = ((GetRealmName() or ""):gsub("%s", ""))
+    return UnitName("player") or "?"
+end
+
+-- Einmalig: alte Schluessel "Name-Realm" zusammenfuehren
+local function MergeRecords(a, b)
+    -- neuerer Datensatz ist die Basis, Rezepte & Co. werden vereint
+    local new, old = a, b
+    if (b.updated or 0) > (a.updated or 0) then new, old = b, a end
+    new.mine = (a.mine or b.mine) or nil
+    for _, field in ipairs({ "recipes", "foodCat", "enchants" }) do
+        if old[field] then
+            new[field] = new[field] or {}
+            for k, v in pairs(old[field]) do if new[field][k] == nil then new[field][k] = v end end
+        end
     end
-    return name .. "-" .. realm
+    if old.profs then
+        new.profs = new.profs or {}
+        for name, p in pairs(old.profs) do
+            local cur = new.profs[name]
+            if not cur or (p.rank or 0) > (cur.rank or 0) then new.profs[name] = p end
+        end
+    end
+    for _, field in ipairs({ "gear", "class", "level", "guild", "spec", "links", "suffix", "help", "wish", "bags", "bank", "ench" }) do
+        if new[field] == nil then new[field] = old[field] end
+    end
+    return new
+end
+
+function ns.MigrateKeys(DB)
+    if (DB.keyVersion or 1) >= 2 then return end
+    local C = ns.Canon
+    local chars = {}
+    for key, rec in pairs(DB.chars or {}) do
+        local c = C(key)
+        if c and c ~= "" then chars[c] = chars[c] and MergeRecords(chars[c], rec) or rec end
+    end
+    DB.chars = chars
+    for _, r in pairs(DB.requests or {}) do r.from = C(r.from) end
+    local reqs = {}
+    for _, r in pairs(DB.requests or {}) do
+        if r.from and r.t then r.id = r.from .. ":" .. r.t; reqs[r.id] = r end
+    end
+    DB.requests = reqs
+    for _, list in pairs(DB.feed or {}) do
+        for _, e in ipairs(list) do
+            e.key = C(e.key); e.to = C(e.to)
+            if e.kind == "thanks" then e.id = table.concat({ "K", e.key or "", e.to or "", e.t or 0 }, ":")
+            elseif e.kind ~= "join" then e.id = table.concat({ "E", e.key or "", e.kind, tostring(e.a), tostring(e.b) }, ":") end
+        end
+    end
+    for _, t in pairs(DB.targets or {}) do t.by = C(t.by) end
+    for _, tabs in pairs(DB.gbank or {}) do
+        for _, tab in pairs(tabs) do tab.by = C(tab.by) end
+    end
+    local S = DB.settings or {}
+    if S.specOverride then
+        local o = {}
+        for k, v in pairs(S.specOverride) do o[C(k)] = v end
+        S.specOverride = o
+    end
+    S.nudged = nil
+    DB.keyVersion = 2
 end
 
 ---------------------------------------------------------------------------
@@ -605,6 +669,7 @@ ev:SetScript("OnEvent", function(_, event, arg1)
         local DB = FriendsmithDB
         DB.chars = DB.chars or {}
         DB.settings = DB.settings or {}
+        ns.MigrateKeys(DB)
         for k, v in pairs(DEFAULTS) do
             if DB.settings[k] == nil then DB.settings[k] = v end
         end

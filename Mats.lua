@@ -352,7 +352,7 @@ function ns.HandleExtra(kind, f, sender, channel)
         if g[tab] and g[tab].t >= t then return true end
         local items = {}
         for id, n in (f[5] or ""):gmatch("(%d+):(%d+)") do items[tonumber(id)] = tonumber(n) end
-        g[tab] = { t = t, by = ns.NormalizeName(sender), items = items }
+        g[tab] = { t = t, by = ns.Canon(sender), items = items }
     else
         local key = f[3]
         if not key or not ns.SameName(key, sender) then -- nur eigene Gesuche

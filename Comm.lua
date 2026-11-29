@@ -27,16 +27,11 @@ end
 ---------------------------------------------------------------------------
 -- Freundesliste
 ---------------------------------------------------------------------------
-local function MyRealm()
-    return ns.PlayerKey():match("%-([^%-]+)$") or ""
-end
-
--- "Name" oder "Name-Realm" -> "Name-Realm"
+-- Namen so lassen, wie das Spiel sie liefert (nur Leerzeichen weg) – sie dienen auch als Fluesterziel.
+-- Verglichen wird immer ohne Realm (ns.SameName).
 local function Normalize(name)
     if not name or name == "" then return nil end
-    name = name:gsub("%s", "")
-    if not name:find("-", 1, true) then name = name .. "-" .. MyRealm() end
-    return name
+    return (name:gsub("%s", ""))
 end
 
 -- { ["Name-Realm"] = online (true/false) }
@@ -307,6 +302,9 @@ function ns.HandlePayload(sender, payload, channel)
     if f[1] ~= PROTO then return end
     local kind = f[2]
     ns.Debug(string.format("%s von %s (%s), %d Zeichen", tostring(kind), tostring(sender), channel, #payload))
+    -- Charakter-Schluessel ohne Realm (aeltere Versionen senden "Name-Realm")
+    if kind ~= "Q" and kind ~= "H" and kind ~= "N" and kind ~= "B" and kind ~= "T" and f[3] then f[3] = ns.Canon(f[3]) end
+    if kind == "K" and f[4] then f[4] = ns.Canon(f[4]) end
 
     if kind == "Q" then
         if channel == "GUILD" then
@@ -330,7 +328,8 @@ function ns.HandlePayload(sender, payload, channel)
     if kind == "H" then
         if channel ~= "GUILD" then return end
         local DB = FriendsmithDB
-        for key, d in (f[3] or ""):gmatch("([^,=]+)=(%x+)") do
+        for rawKey, d in (f[3] or ""):gmatch("([^,=]+)=(%x+)") do
+            local key = ns.Canon(rawKey)
             local rec = DB.chars[key]
             if not (rec and rec.mine) and (not rec or rec.digest ~= d) then
                 wanted[key] = true
@@ -351,7 +350,8 @@ function ns.HandlePayload(sender, payload, channel)
         if channel ~= "GUILD" then return end
         local DB = FriendsmithDB
         local myGuild = GetGuildInfo("player")
-        for key in (f[3] or ""):gmatch("[^,]+") do
+        for rawKey in (f[3] or ""):gmatch("[^,]+") do
+            local key = ns.Canon(rawKey)
             local rec = DB.chars[key]
             if rec and rec.mine and rec.guild == myGuild then
                 local now = GetTime()
