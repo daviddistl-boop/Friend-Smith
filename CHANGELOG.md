@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.16.0
+- Friendsmith now targets WoW Forever only. All Classic fallbacks (old profession window, old talent API, hidden
+  tooltip scanning, old bank events and more) were removed, so the addon is leaner and uses only what Forever provides.
+- Druids can now use polearms (from level 20), so crafted polearms show up as upgrades for them.
+- Fixed: `/fsmith apicheck` could fail with a Lua error.
+
 ## 0.15.1
 - Fixed: players showed up twice (e.g. two "Upgrades for Inquisitor" groups). WoW Forever spreads players over changing
   internal server parts and sometimes reports no realm right after login, so "Name-Realm" made two entries out of one

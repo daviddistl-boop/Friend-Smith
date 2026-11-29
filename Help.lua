@@ -17,44 +17,24 @@ local YELLOW_FACTOR = 2 -- gelbe Rezepte geben nur manchmal einen Punkt: grob do
 -- Aus dem offenen Berufsfenster lesen
 ---------------------------------------------------------------------------
 local function ProfInfo()
-    if GetTradeSkillLine and ns.ClassicList and ns.ClassicList() then
-        local name, rank, max = GetTradeSkillLine()
-        if name and name ~= "UNKNOWN" and rank then return name, rank, max end
-    end
-    local T = C_TradeSkillUI
-    if T and T.GetBaseProfessionInfo then
-        local ok, info = pcall(T.GetBaseProfessionInfo)
-        if ok and type(info) == "table" and info.professionName and info.skillLevel then
-            return info.professionName, info.skillLevel, info.maxSkillLevel
-        end
-    end
-    if T and T.GetTradeSkillLine then
-        local ok, _, name, rank, max = pcall(T.GetTradeSkillLine)
-        if ok and type(name) == "string" and rank then return name, rank, max end
-    end
-    if GetTradeSkillLine then
-        local name, rank, max = GetTradeSkillLine()
-        if name and name ~= "UNKNOWN" and rank then return name, rank, max end
+    local info = ns.ProfessionInfo()
+    if info and info.professionName and info.skillLevel then
+        return info.professionName, info.skillLevel, info.maxSkillLevel
     end
 end
 
 -- "o" = orange (sicherer Punkt), "y" = gelb (manchmal), sonst nil
 local function Color(info)
-    if info.index and GetTradeSkillInfo then
-        local _, kind = GetTradeSkillInfo(info.index)
-        if kind == "optimal" then return "o" end
-        if kind == "medium" then return "y" end
-        return nil
+    local r = info.info
+    if not r then
+        local ok, x = pcall(C_TradeSkillUI.GetRecipeInfo, info.recipeID)
+        r = ok and x or nil
     end
-    local T = C_TradeSkillUI
-    if info.recipeID and T and T.GetRecipeInfo then
-        local ok, r = pcall(T.GetRecipeInfo, info.recipeID)
-        if ok and type(r) == "table" then
-            local d = r.relativeDifficulty or r.difficulty
-            if d == 0 or d == "optimal" then return "o" end
-            if d == 1 or d == "medium" then return "y" end
-        end
-    end
+    if type(r) ~= "table" then return nil end
+    local d = r.relativeDifficulty
+    if d == 0 then return "o" end -- orange
+    if d == 1 then return "y" end -- gelb
+    return nil
 end
 
 local function MatCount(itemID)

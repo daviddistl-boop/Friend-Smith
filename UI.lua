@@ -1142,7 +1142,7 @@ local function ParseItem(text)
     if text == "" then return nil end
     local id = tonumber(text:match("item:(%d+)")) or tonumber(text)
     if id then return id end
-    local GII = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+    local GII = C_Item.GetItemInfo
     local _, link = GII(text)
     return link and tonumber(link:match("item:(%d+)"))
 end
@@ -3230,17 +3230,12 @@ do
     b:SetText(L["Open Friendsmith settings"])
     b:SetScript("OnClick", function()
         if SettingsPanel and SettingsPanel:IsShown() and HideUIPanel then HideUIPanel(SettingsPanel) end
-        if InterfaceOptionsFrame and InterfaceOptionsFrame:IsShown() and HideUIPanel then HideUIPanel(InterfaceOptionsFrame) end
         ns.OpenSettings(true)
     end)
-    if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory then
-        pcall(function()
-            local cat = Settings.RegisterCanvasLayoutCategory(panel, "Friendsmith")
-            Settings.RegisterAddOnCategory(cat)
-        end)
-    elseif InterfaceOptions_AddCategory then
-        pcall(InterfaceOptions_AddCategory, panel)
-    end
+    pcall(function()
+        local cat = Settings.RegisterCanvasLayoutCategory(panel, "Friendsmith")
+        Settings.RegisterAddOnCategory(cat)
+    end)
 end
 
 if StaticPopupDialogs then

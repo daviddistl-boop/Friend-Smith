@@ -4,14 +4,14 @@
 local ADDON, ns = ...
 local L = ns.L
 -- Version kommt aus der .toc, damit sie nur an einer Stelle gepflegt wird
-local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+local GetMeta = C_AddOns.GetAddOnMetadata
 ns.VERSION = (GetMeta and GetMeta(ADDON, "Version")) or "?"
 
 ---------------------------------------------------------------------------
 -- API-Kompatibilitaet (Forever basiert auf einem modernen Client)
 ---------------------------------------------------------------------------
-local GetItemInfo        = (C_Item and C_Item.GetItemInfo) or GetItemInfo
-local GetItemInfoInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+local GetItemInfo        = C_Item.GetItemInfo
+local GetItemInfoInstant = C_Item.GetItemInfoInstant
 local RequestLoad        = C_Item and C_Item.RequestLoadItemDataByID
 
 -- Moderne Clients (auch WoW Forever) melden fuer nicht anlegbare Gegenstaende einen eigenen "Platz"
@@ -205,7 +205,7 @@ local WEAPONS = {
     SHAMAN  = set(0, 1, 4, 5, 10, 13, 15),
     MAGE    = set(7, 10, 15, 19),
     WARLOCK = set(7, 10, 15, 19),
-    DRUID   = set(4, 5, 10, 13, 15),
+    DRUID   = set(4, 5, 6, 10, 13, 15), -- Stangenwaffen ab 20
 }
 
 local function BestArmor(class, level)
@@ -498,28 +498,16 @@ local function IsGear(itemID)
     return equipLoc and INVTYPE_SLOTS[equipLoc] ~= nil
 end
 
--- Ist gerade das Kochen-Fenster offen? (Fertigkeitslinie 185 bzw. Name des Zaubers "Kochkunst")
+-- Beruf des offenen Berufsfensters (WoW Forever: modernes Berufsfenster, C_TradeSkillUI)
+function ns.ProfessionInfo()
+    local ok, info = pcall(C_TradeSkillUI.GetBaseProfessionInfo)
+    if ok and type(info) == "table" and info.professionID then return info end
+end
+
+-- Ist gerade das Kochen-Fenster offen? (Beruf 185)
 local function IsCookingWindow()
-    local cook = (C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(2550)) or (GetSpellInfo and GetSpellInfo(2550))
-    -- klassisches Fenster zuerst (Name der Fertigkeit, z. B. "Kochkunst")
-    if GetTradeSkillLine then
-        local name = GetTradeSkillLine()
-        if name and (name == cook or name == "Kochkunst" or name == "Cooking") then return true end
-    end
-    local T = C_TradeSkillUI
-    if T and T.GetBaseProfessionInfo then
-        local ok, info = pcall(T.GetBaseProfessionInfo)
-        if ok and type(info) == "table" and (info.professionID == 185 or (cook and info.professionName == cook)) then return true end
-    end
-    if T and T.GetTradeSkillLine then
-        local ok, id, name = pcall(T.GetTradeSkillLine)
-        if ok and (id == 185 or (cook and (name == cook or id == cook))) then return true end
-    end
-    if GetTradeSkillLine then
-        local name = GetTradeSkillLine()
-        if cook and name == cook then return true end
-    end
-    return false
+    local info = ns.ProfessionInfo()
+    return info ~= nil and info.professionID == 185
 end
 ns.IsCookingWindow = IsCookingWindow
 
@@ -538,74 +526,32 @@ local function AddRecipe(rec, itemID)
     return 0
 end
 
--- Eigene Auswertungen der Rezeptliste laufen ueber WithRawList (Schutz, falls ein Addon die Liste umleitet).
--- sollen die unveraenderte Liste sehen: waehrend ns.rawTS > 0 reichen die Umleitungen alles durch.
-ns.rawTS = 0
-function ns.WithRawList(fn, ...)
-    ns.rawTS = ns.rawTS + 1
-    local ok, a, b, c = pcall(fn, ...)
-    ns.rawTS = ns.rawTS - 1
-    if not ok then error(a, 0) end
-    return a, b, c
-end
-
--- Gelernte Rezepte des offenen Berufsfensters: itemID -> { recipeID = .. } oder { index = .. }.
+-- Gelernte Rezepte des offenen Berufsfensters: itemID -> { recipeID = .. }.
 -- Gibt nil zurueck, wenn das Fenster einen fremden (verlinkten) Beruf zeigt.
-local CurrentRecipesRaw
-function ns.CurrentRecipes() return ns.WithRawList(CurrentRecipesRaw) end
-
--- WoW Forever hat das klassische Berufsfenster, kennt aber auch die modernen Berufs-Funktionen.
--- Gibt es die klassische Liste (mit Kategorien wie "Ausdauernahrung"), hat sie Vorrang.
-function ns.ClassicList()
-    if not GetNumTradeSkills then return false end
-    local ok, n = pcall(GetNumTradeSkills)
-    return ok and (tonumber(n) or 0) > 0
-end
-function CurrentRecipesRaw()
-    local map = {}
+function ns.CurrentRecipes()
     local T = C_TradeSkillUI
-    if T and T.GetAllRecipeIDs and not ns.ClassicList() then
-        -- moderner Berufsfenster-Weg
-        if (T.IsTradeSkillLinked and T.IsTradeSkillLinked()) or (T.IsTradeSkillGuild and T.IsTradeSkillGuild()) then
-            return nil
-        end
-        for _, rid in ipairs(T.GetAllRecipeIDs() or {}) do
-            local info = T.GetRecipeInfo and T.GetRecipeInfo(rid)
-            if info and info.learned then
-                local itemID
-                if T.GetRecipeOutputItemData then
-                    local ok, out = pcall(T.GetRecipeOutputItemData, rid)
-                    if ok and type(out) == "table" then
-                        itemID = out.itemID
-                        if not itemID and out.hyperlink then itemID = GetItemInfoInstant(out.hyperlink) end
-                    end
-                end
-                if not itemID and T.GetRecipeItemLink then
-                    local ok, link = pcall(T.GetRecipeItemLink, rid)
-                    if ok and link then itemID = tonumber(link:match("item:(%d+)")) end
-                end
-                if itemID then map[itemID] = { recipeID = rid } end
+    if (T.IsTradeSkillLinked and T.IsTradeSkillLinked()) or (T.IsTradeSkillGuild and T.IsTradeSkillGuild()) then
+        return nil
+    end
+    local map = {}
+    local okIds, ids = pcall(T.GetAllRecipeIDs)
+    for _, rid in ipairs(okIds and ids or {}) do
+        local ok, info = pcall(T.GetRecipeInfo, rid)
+        if ok and type(info) == "table" and info.learned then
+            local itemID
+            local oko, out = pcall(T.GetRecipeOutputItemData, rid)
+            if oko and type(out) == "table" then
+                itemID = out.itemID
+                if not itemID and out.hyperlink then itemID = tonumber(out.hyperlink:match("item:(%d+)")) end
             end
-        end
-    elseif GetNumTradeSkills then
-        -- klassischer Weg (eingeklappte Kategorien sind hier nicht sichtbar)
-        if IsTradeSkillLinked and IsTradeSkillLinked() then return nil end
-        for i = 1, GetNumTradeSkills() do
-            local _, kind = GetTradeSkillInfo(i)
-            if kind and kind ~= "header" and kind ~= "subheader" then
-                local link = GetTradeSkillItemLink(i)
-                local itemID = link and tonumber(link:match("item:(%d+)"))
-                if itemID then map[itemID] = { index = i } end
-            end
+            if itemID then map[itemID] = { recipeID = rid, info = info } end
         end
     end
     return map
 end
 
 -- Liest die bekannten Rezepte aus dem offenen Berufsfenster.
-local ScanRecipesRaw
-function ns.ScanRecipes(verbose) return ns.WithRawList(ScanRecipesRaw, verbose) end
-function ScanRecipesRaw(verbose)
+function ns.ScanRecipes(verbose)
     if InCombatLockdown() then return end
     local DB = FriendsmithDB
     local rec = DB.chars[ns.PlayerKey()]

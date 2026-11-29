@@ -97,7 +97,7 @@ function ns.ApiCheck()
     add("prof", "TradeSkillFrame: " .. tostring(TradeSkillFrame ~= nil) .. (TradeSkillFrame and (" sichtbar " .. tostring(TradeSkillFrame:IsShown())) or "")
         .. ", ProfessionsFrame: " .. tostring(ProfessionsFrame ~= nil))
     add("prof", "GetTradeSkillLine: " .. list(packed(call(GetTradeSkillLine))))
-    ns.WithRawList(function()
+    do
         local n = GetNumTradeSkills and GetNumTradeSkills() or 0
         add("prof", "GetNumTradeSkills: " .. tostring(n))
         local shown = 0
@@ -127,7 +127,7 @@ function ns.ApiCheck()
             end
             if T.GetBaseProfessionInfo then add("prof", "BaseProfessionInfo: " .. short(select(2, call(T.GetBaseProfessionInfo)))) end
         end
-    end)
+    end
 
     -- Gegenstaende: getragene Teile
     for _, slot in ipairs({ 1, 5, 7, 9, 16 }) do

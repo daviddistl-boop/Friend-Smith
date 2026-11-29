@@ -4,7 +4,7 @@
 local ADDON, ns = ...
 local L = ns.L
 
-local GetItemStatsFn = (C_Item and C_Item.GetItemStats) or GetItemStats
+local GetItemStatsFn = C_Item.GetItemStats
 
 ---------------------------------------------------------------------------
 -- Werte
@@ -146,16 +146,6 @@ local function PointsPerTree()
     end
     local tp = TraitPoints()
     if tp and (tp[1] + tp[2] + tp[3]) > 0 then return tp end
-    if GetNumTalentTabs and GetTalentTabInfo then
-        local pts = {}
-        for i = 1, (GetNumTalentTabs() or 0) do
-            local r = { GetTalentTabInfo(i) }
-            -- alter Client: name, icon, punkte, ... / neuer Client: id, name, beschreibung, icon, punkte, ...
-            local p = (type(r[1]) == "string") and r[3] or r[5]
-            pts[i] = tonumber(p) or 0
-        end
-        return pts
-    end
 end
 
 function ns.DetectSpec()
@@ -167,7 +157,7 @@ function ns.DetectSpec()
     end
     if best then return best end
     -- Talentsystem mit gewaehlter Spezialisierung (falls vorhanden)
-    local gs = (C_SpecializationInfo and C_SpecializationInfo.GetSpecialization) or GetSpecialization
+    local gs = C_SpecializationInfo and C_SpecializationInfo.GetSpecialization
     if gs then
         local ok, i = pcall(gs)
         if ok and type(i) == "number" and i >= 1 and i <= 3 then return i end

@@ -64,8 +64,7 @@ local function SenderAllowed(sender)
     local rank = RosterRank(sender)
     if rank == nil then
         -- Mitgliederliste noch nicht geladen: anfordern, Nachricht diesmal verwerfen
-        if C_GuildInfo and C_GuildInfo.GuildRoster then pcall(C_GuildInfo.GuildRoster)
-        elseif GuildRoster then pcall(GuildRoster) end
+        pcall(C_GuildInfo.GuildRoster)
         ns.Debug("Lagerziele verworfen: " .. tostring(sender) .. " nicht in der Mitgliederliste gefunden")
         return false
     end

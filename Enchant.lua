@@ -10,7 +10,7 @@
 local ADDON, ns = ...
 local L = ns.L
 
-local GetItemInfoInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+local GetItemInfoInstant = C_Item.GetItemInfoInstant
 
 ---------------------------------------------------------------------------
 -- Plaetze
@@ -64,52 +64,24 @@ local KIT_SLOTS = { [5] = true, [7] = true, [8] = true, [10] = true } -- Ruestun
 -- Verzauberungsfenster lesen
 ---------------------------------------------------------------------------
 local function EnchantingName()
-    return (C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(7411)) or (GetSpellInfo and GetSpellInfo(7411)) or "Enchanting"
+    return C_Spell.GetSpellName(7411) or "Enchanting"
 end
 
 local function IsEnchantingWindow()
-    local name = EnchantingName()
-    if GetTradeSkillLine then
-        local n = GetTradeSkillLine()
-        if n and (n == name or n == "Verzauberkunst" or n == "Enchanting") then return true end
-    end
-    local T = C_TradeSkillUI
-    if T and T.GetBaseProfessionInfo then
-        local ok, info = pcall(T.GetBaseProfessionInfo)
-        if ok and type(info) == "table" and (info.professionID == 333 or info.professionName == name) then return true end
-    end
-    if T and T.GetTradeSkillLine then
-        local ok, id, n = pcall(T.GetTradeSkillLine)
-        if ok and (id == 333 or n == name) then return true end
-    end
-    if GetTradeSkillLine then
-        local n = GetTradeSkillLine()
-        if n == name then return true end
-    end
-    return false
+    local info = ns.ProfessionInfo()
+    return info ~= nil and info.professionID == 333
 end
 
 -- Liest die gelernten Formeln: { [zauberID] = kategorie }
 local function ReadEnchants()
     local out = {}
     local T = C_TradeSkillUI
-    if T and T.GetAllRecipeIDs and not ns.ClassicList() then
-        for _, rid in ipairs(T.GetAllRecipeIDs() or {}) do
-            local ok, info = pcall(T.GetRecipeInfo, rid)
-            if ok and type(info) == "table" and info.learned then
-                local code = CodeFromName(info.name)
-                if code then out[rid] = code end
-            end
-        end
-    elseif GetNumTradeSkills then
-        for i = 1, GetNumTradeSkills() do
-            local name, kind = GetTradeSkillInfo(i)
-            if kind and kind ~= "header" and kind ~= "subheader" then
-                local link = (GetTradeSkillRecipeLink and GetTradeSkillRecipeLink(i)) or (GetTradeSkillItemLink and GetTradeSkillItemLink(i))
-                local id = link and tonumber(link:match("enchant:(%d+)"))
-                local code = CodeFromName(name)
-                if id and code then out[id] = code end
-            end
+    local okIds, ids = pcall(T.GetAllRecipeIDs)
+    for _, rid in ipairs(okIds and ids or {}) do
+        local ok, info = pcall(T.GetRecipeInfo, rid)
+        if ok and type(info) == "table" and info.learned then
+            local code = CodeFromName(info.name)
+            if code then out[rid] = code end
         end
     end
     return out
@@ -148,7 +120,7 @@ function ns.ParseEnchants(rec, f)
 end
 
 function ns.EnchantName(id)
-    local n = (C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(id)) or (GetSpellInfo and GetSpellInfo(id))
+    local n = C_Spell.GetSpellName(id)
     return n or ("#" .. id)
 end
 
@@ -179,8 +151,7 @@ local TIERS = { { "minor", 1 }, { "lesser", 2 }, { "greater", 4 }, { "superior",
 
 local effectCache = {}
 local function SpellText(id)
-    local d = (C_Spell and C_Spell.GetSpellDescription and C_Spell.GetSpellDescription(id))
-        or (GetSpellDescription and GetSpellDescription(id))
+    local d = C_Spell.GetSpellDescription and C_Spell.GetSpellDescription(id)
     if (not d or d == "") and C_Spell and C_Spell.RequestLoadSpellData then pcall(C_Spell.RequestLoadSpellData, id) end
     return d
 end
@@ -401,8 +372,8 @@ end
 local function BagItems()
     local out = {}
     local CC = C_Container
-    local numSlots = (CC and CC.GetContainerNumSlots) or GetContainerNumSlots
-    local itemInfo = (CC and CC.GetContainerItemInfo) or GetContainerItemInfo
+    local numSlots = CC.GetContainerNumSlots
+    local itemInfo = CC.GetContainerItemInfo
     if not numSlots or not itemInfo then return out end
     for bag = 0, 4 do
         for slot = 1, numSlots(bag) or 0 do

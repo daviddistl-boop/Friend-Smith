@@ -25,7 +25,7 @@ local wellFedWords
 local function WellFedWords()
     if wellFedWords then return wellFedWords end
     local w = { "well fed", "gesättigt", "wohlgenährt" }
-    local n = (C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(19705)) or (GetSpellInfo and GetSpellInfo(19705))
+    local n = C_Spell.GetSpellName(19705)
     if n and n ~= "" then
         w[#w + 1] = n:lower()
         wellFedWords = w -- nur merken, wenn der Client den Namen geliefert hat
@@ -49,30 +49,14 @@ end
 ---------------------------------------------------------------------------
 -- Tooltip-Text eines Gegenstands lesen
 ---------------------------------------------------------------------------
-local scanTip
 local function TooltipLines(itemID)
     local out = {}
-    if C_TooltipInfo and C_TooltipInfo.GetItemByID then
-        local ok, data = pcall(C_TooltipInfo.GetItemByID, itemID)
-        if ok and data and data.lines then
-            for _, line in ipairs(data.lines) do
-                if line.leftText then out[#out + 1] = line.leftText end
-            end
-            if #out > 0 then return out end
+    local ok, data = pcall(C_TooltipInfo.GetItemByID, itemID)
+    if ok and data and data.lines then
+        for _, line in ipairs(data.lines) do
+            if line.leftText then out[#out + 1] = line.leftText end
         end
     end
-    if not scanTip then
-        scanTip = CreateFrame("GameTooltip", "FriendsmithScanTip", nil, "GameTooltipTemplate")
-    end
-    scanTip:SetOwner(WorldFrame, "ANCHOR_NONE")
-    scanTip:ClearLines()
-    scanTip:SetHyperlink("item:" .. itemID)
-    for i = 1, scanTip:NumLines() or 0 do
-        local fs = _G["FriendsmithScanTipTextLeft" .. i]
-        local t = fs and fs:GetText()
-        if t then out[#out + 1] = t end
-    end
-    scanTip:Hide()
     return out
 end
 
@@ -192,30 +176,14 @@ end
 local function ReadCategories()
     local out = {}
     local T = C_TradeSkillUI
-    if T and T.GetAllRecipeIDs and not ns.ClassicList() then
-        for _, rid in ipairs(T.GetAllRecipeIDs() or {}) do
-            local ok, info = pcall(T.GetRecipeInfo, rid)
-            if ok and type(info) == "table" and info.learned and info.categoryID and T.GetCategoryInfo then
-                local okc, cat = pcall(T.GetCategoryInfo, info.categoryID)
-                local itemID
-                if T.GetRecipeOutputItemData then
-                    local oko, o = pcall(T.GetRecipeOutputItemData, rid)
-                    itemID = oko and type(o) == "table" and o.itemID or nil
-                end
-                if okc and type(cat) == "table" and cat.name and itemID then out[itemID] = CleanHeader(cat.name) end
-            end
-        end
-    elseif GetNumTradeSkills then
-        local header
-        for i = 1, GetNumTradeSkills() do
-            local name, kind = GetTradeSkillInfo(i)
-            if kind == "header" or kind == "subheader" then
-                header = name
-            elseif kind then
-                local link = GetTradeSkillItemLink and GetTradeSkillItemLink(i)
-                local itemID = link and tonumber(link:match("item:(%d+)"))
-                if itemID and header then out[itemID] = CleanHeader(header) end
-            end
+    local okIds, ids = pcall(T.GetAllRecipeIDs)
+    for _, rid in ipairs(okIds and ids or {}) do
+        local ok, info = pcall(T.GetRecipeInfo, rid)
+        if ok and type(info) == "table" and info.learned and info.categoryID then
+            local okc, cat = pcall(T.GetCategoryInfo, info.categoryID)
+            local oko, o = pcall(T.GetRecipeOutputItemData, rid)
+            local itemID = oko and type(o) == "table" and o.itemID or nil
+            if okc and type(cat) == "table" and cat.name and itemID then out[itemID] = CleanHeader(cat.name) end
         end
     end
     return out

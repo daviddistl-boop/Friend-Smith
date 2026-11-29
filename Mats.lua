@@ -9,7 +9,7 @@
 local ADDON, ns = ...
 local L = ns.L
 
-local GetItemCount = (C_Item and C_Item.GetItemCount) or GetItemCount
+local GetItemCount = C_Item.GetItemCount
 local MAX_MATS = 10
 local REQUEST_DAYS = 3
 local MAX_REQUESTS_PER_PLAYER = 10
@@ -70,12 +70,6 @@ local function ReadReagents(info)
                 local link = T.GetRecipeReagentItemLink and T.GetRecipeReagentItemLink(info.recipeID, r)
                 add(link and link:match("item:(%d+)"), count)
             end
-        end
-    elseif info.index and GetTradeSkillNumReagents then
-        for r = 1, GetTradeSkillNumReagents(info.index) or 0 do
-            local _, _, count = GetTradeSkillReagentInfo(info.index, r)
-            local link = GetTradeSkillReagentItemLink and GetTradeSkillReagentItemLink(info.index, r)
-            add(link and link:match("item:(%d+)"), count)
         end
     end
     return (not incomplete and #out > 0) and out or nil
@@ -400,8 +394,8 @@ end
 -- Events
 ---------------------------------------------------------------------------
 local ev = CreateFrame("Frame")
-for _, e in ipairs({ "PLAYER_LOGIN", "BAG_UPDATE_DELAYED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED",
-    "PLAYERBANKSLOTS_CHANGED", "GUILDBANKFRAME_OPENED", "GUILDBANKBAGSLOTS_CHANGED",
+for _, e in ipairs({ "PLAYER_LOGIN", "BAG_UPDATE_DELAYED",
+    "PLAYERBANKSLOTS_CHANGED", "GUILDBANKBAGSLOTS_CHANGED",
     "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" }) do
     pcall(ev.RegisterEvent, ev, e)
 end
@@ -415,15 +409,15 @@ ev:SetScript("OnEvent", function(_, event, arg1)
         C_Timer.After(5, ns.UpdateInventory)
     elseif event == "BAG_UPDATE_DELAYED" then
         ns.Debounce("inventory", 2, ns.UpdateInventory)
-    elseif event == "BANKFRAME_OPENED" or (event == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW" and arg1 == BANKER) then
+    elseif event == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW" and arg1 == BANKER then
         bankOpen = true
         ns.Debounce("inventory", 1, ns.UpdateInventory)
     elseif event == "PLAYERBANKSLOTS_CHANGED" then
         if bankOpen then ns.Debounce("inventory", 1, ns.UpdateInventory) end
-    elseif event == "BANKFRAME_CLOSED" or (event == "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" and arg1 == BANKER) then
+    elseif event == "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" and arg1 == BANKER then
         if bankOpen then ns.UpdateInventory() end
         bankOpen = false
-    elseif event == "GUILDBANKFRAME_OPENED" or (event == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW" and arg1 == GUILD_BANKER) then
+    elseif event == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW" and arg1 == GUILD_BANKER then
         OnGuildBankOpened()
     elseif event == "GUILDBANKBAGSLOTS_CHANGED" then
         ns.Debounce("gbscan", 1, ScanGuildBank)

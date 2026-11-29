@@ -199,8 +199,7 @@ ev:SetScript("OnEvent", function(_, event, msg)
     if event == "PLAYER_LOGIN" then
         C_Timer.After(10, CheckOwnGuild)
         C_Timer.After(12, function()
-            if C_GuildInfo and C_GuildInfo.GuildRoster then pcall(C_GuildInfo.GuildRoster)
-            elseif GuildRoster then pcall(GuildRoster) end
+            pcall(C_GuildInfo.GuildRoster)
         end)
     elseif event == "PLAYER_GUILD_UPDATE" then
         ns.Debounce("ownguild", 5, CheckOwnGuild)

@@ -14,7 +14,6 @@ local offset, numRows = 0, 0
 local function S() return ns.Style end
 
 local function Host()
-    if TradeSkillFrame and TradeSkillFrame:IsShown() then return TradeSkillFrame end
     if ProfessionsFrame and ProfessionsFrame:IsShown() then return ProfessionsFrame end
 end
 
@@ -25,34 +24,14 @@ local function SelectRecipe(itemID)
     local map = ns.CurrentRecipes()
     local info = map and map[itemID]
     if not info then return end
-    if info.recipeID then
-        -- modernes Berufsfenster (WoW Forever): direkt in dessen Rezeptliste auswaehlen.
-        -- C_TradeSkillUI.OpenRecipe ist dort fuer Addons gesperrt.
-        local page = ProfessionsFrame and ProfessionsFrame:IsShown() and ProfessionsFrame.CraftingPage
-        local list = page and page.RecipeList
-        local T = C_TradeSkillUI
-        if list and type(list.SelectRecipe) == "function" and T and T.GetRecipeInfo then
-            local ok, rinfo = pcall(T.GetRecipeInfo, info.recipeID)
-            if ok and type(rinfo) == "table" then pcall(list.SelectRecipe, list, rinfo, true) end
-        end
-        return
+    -- direkt in der Rezeptliste des Berufsfensters auswaehlen
+    -- (C_TradeSkillUI.OpenRecipe ist in WoW Forever fuer Addons gesperrt)
+    local page = ProfessionsFrame and ProfessionsFrame:IsShown() and ProfessionsFrame.CraftingPage
+    local list = page and page.RecipeList
+    if list and type(list.SelectRecipe) == "function" then
+        local ok, rinfo = pcall(C_TradeSkillUI.GetRecipeInfo, info.recipeID)
+        if ok and type(rinfo) == "table" then pcall(list.SelectRecipe, list, rinfo, true) end
     end
-    local i = info.index
-    if TradeSkillFrame_SetSelection then
-        pcall(TradeSkillFrame_SetSelection, i)
-    elseif SelectTradeSkill then
-        pcall(SelectTradeSkill, i)
-    end
-    -- Liste so scrollen, dass das Rezept sichtbar ist
-    local bar = TradeSkillListScrollFrameScrollBar
-    local h = TRADE_SKILL_HEIGHT or 16
-    local shown = TRADE_SKILLS_DISPLAYED or 8
-    if bar and bar.SetValue then
-        local _, max = bar:GetMinMaxValues()
-        local want = math.max(0, (i - math.floor(shown / 2)) * h)
-        pcall(bar.SetValue, bar, math.min(want, max or want))
-    end
-    if TradeSkillFrame_Update then pcall(TradeSkillFrame_Update) end
 end
 
 ---------------------------------------------------------------------------

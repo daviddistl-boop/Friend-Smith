@@ -10,8 +10,8 @@ local PROTO  = "1"
 ns.PROTO = PROTO
 local CHUNK  = 200
 local FRIEND_HELLO_COOLDOWN = 600 -- pro Freund hoechstens alle 10 Minuten automatisch austauschen
-local SendAddon      = (C_ChatInfo and C_ChatInfo.SendAddonMessage) or SendAddonMessage
-local RegisterPrefix = (C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix) or RegisterAddonMessagePrefix
+local SendAddon      = C_ChatInfo.SendAddonMessage
+local RegisterPrefix = C_ChatInfo.RegisterAddonMessagePrefix
 
 local queue, buffers = {}, {}
 local lastBroadcast = 0
@@ -38,18 +38,10 @@ end
 function ns.FriendList()
     local set = {}
     local CF = C_FriendList
-    local n = (CF and CF.GetNumFriends and CF.GetNumFriends()) or (GetNumFriends and GetNumFriends()) or 0
-    for i = 1, n do
-        local name, connected
-        if CF and CF.GetFriendInfoByIndex then
-            local info = CF.GetFriendInfoByIndex(i)
-            if info then name, connected = info.name, info.connected end
-        elseif GetFriendInfo then
-            local nm, _, _, _, conn = GetFriendInfo(i)
-            name, connected = nm, conn
-        end
-        local key = Normalize(name)
-        if key then set[key] = connected and true or false end
+    for i = 1, (CF.GetNumFriends() or 0) do
+        local info = CF.GetFriendInfoByIndex(i)
+        local key = info and Normalize(info.name)
+        if key then set[key] = info.connected and true or false end
     end
     return set
 end
@@ -484,7 +476,6 @@ function ns.InitComm()
             OnAddonMessage(...)
         end
     end)
-    if C_FriendList and C_FriendList.ShowFriends then pcall(C_FriendList.ShowFriends)
-    elseif ShowFriends then pcall(ShowFriends) end
+    pcall(C_FriendList.ShowFriends)
     C_Timer.NewTicker(0.4, Pump)
 end
