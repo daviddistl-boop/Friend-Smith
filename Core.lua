@@ -292,11 +292,14 @@ local function Evaluate(key, rec, itemID)
             if w then
                 r.mode = "stat"
                 if cur and curScore > 0 then
-                    r.pct = math.min(500, math.floor((newScore - curScore) / curScore * 100 + 0.5))
+                    local raw = math.floor((newScore - curScore) / curScore * 100 + 0.5)
+                    r.pct = math.min(500, raw)
+                    -- Rang ungekappt: sonst stehen bei schwachen Teilen alle Vorschlaege gleich bei +500 %
+                    r.rank = raw
                 else
                     r.pct = cur and 999 or 1000 -- leerer Platz bzw. Teil ohne nuetzliche Werte
+                    r.rank = r.pct + newScore
                 end
-                r.rank = r.pct
             else
                 r.rank = diff
             end
@@ -319,7 +322,7 @@ end
 ---------------------------------------------------------------------------
 -- Berechnung
 ---------------------------------------------------------------------------
-local MAX_PER_SLOT = 3
+local MAX_PER_SLOT = 1 -- pro Spieler und Platz nur der beste Vorschlag (plus der beste eigene)
 
 -- Zaehlt ein Charakter mit? Eigene immer, sonst Gilde oder (wenn erlaubt) Freunde mit frischen Daten.
 function ns.IsRelevant(rec, myGuild, now)

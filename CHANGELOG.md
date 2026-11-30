@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.16.1
+- "For me" and "Guild & friends" now show only the best suggestion per character and gear slot (plus the best one you
+  can craft yourself, if that is a different item) instead of up to three.
+- Fixed: for characters in starter gear, many items were shown at the same "+500 %" and the order was random.
+  Suggestions are now ranked by the real stat gain; the display still caps at +500 %.
+
 ## 0.16.0
 - Friendsmith now targets WoW Forever only. All Classic fallbacks (old profession window, old talent API, hidden
   tooltip scanning, old bank events and more) were removed, so the addon is leaner and uses only what Forever provides.
