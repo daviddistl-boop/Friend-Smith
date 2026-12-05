@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.16.2
+- The Friendsmith panel at the profession window can now be closed with the X in its top right corner. While it is
+  closed, a small "Friendsmith" button at the profession window brings it back.
+
 ## 0.16.1
 - "For me" and "Guild & friends" now show only the best suggestion per character and gear slot (plus the best one you
   can craft yourself, if that is a different item) instead of up to three.

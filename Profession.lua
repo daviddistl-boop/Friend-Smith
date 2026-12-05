@@ -7,6 +7,7 @@ local L = ns.L
 
 local P_W, P_H, ROW_H = 260, 420, 18
 local panel
+local tab -- kleiner Knopf am Berufsfenster, wenn die Leiste geschlossen ist
 local rows, flat = {}, {}
 local cooking = false -- Kochfenster offen: Buff-Essen statt Upgrades zeigen
 local offset, numRows = 0, 0
@@ -162,8 +163,10 @@ function ns.RefreshProfPanel()
     local host = Host()
     if not host or ns.S.hideProfPanel or InCombatLockdown() then
         panel:Hide()
+        if tab then tab:SetShown(host ~= nil and ns.S.hideProfPanel and not InCombatLockdown() or false) end
         return
     end
+    if tab then tab:Hide() end
     local total, linked = Build()
     local maxOff = math.max(0, #flat - numRows)
     offset = math.min(offset, maxOff)
@@ -353,7 +356,44 @@ local function Create(host)
     end)
     open:HookScript("OnLeave", function() GameTooltip:Hide() end)
 
+    -- Schliessen (oben rechts); wieder oeffnen ueber den kleinen Knopf am Berufsfenster
+    local close = CreateFrame("Button", nil, panel, "UIPanelCloseButton")
+    close:SetSize(26, 26)
+    close:SetPoint("TOPRIGHT", -4, -4)
+    close:SetFrameLevel(drag:GetFrameLevel() + 2)
+    close:SetScript("OnClick", function()
+        ns.S.hideProfPanel = true
+        ns.RefreshProfPanel()
+    end)
+    close:HookScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(CLOSE or L["Close"], 1, 1, 1)
+        GameTooltip:AddLine(L["The small Friendsmith button at the profession window brings the panel back."], nil, nil, nil, true)
+        GameTooltip:Show()
+    end)
+    close:HookScript("OnLeave", function() GameTooltip:Hide() end)
+
     Place(host)
+end
+
+local function CreateTab(host)
+    tab = CreateFrame("Button", "FriendsmithProfTab", host, "UIPanelButtonTemplate")
+    tab:SetSize(110, 22)
+    tab:SetFrameStrata(host:GetFrameStrata())
+    tab:SetFrameLevel(host:GetFrameLevel() + 5)
+    tab:SetText("Friendsmith")
+    tab:SetPoint("TOPLEFT", host, "TOPRIGHT", 2, -14)
+    tab:SetScript("OnClick", function()
+        ns.S.hideProfPanel = nil
+        ns.RefreshProfPanel()
+    end)
+    tab:HookScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(L["Show the Friendsmith panel again"], 1, 1, 1)
+        GameTooltip:Show()
+    end)
+    tab:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    tab:Hide()
 end
 
 -- Aus dem Friendsmith-Fenster: Rezept im offenen Berufsfenster auswaehlen.
@@ -385,9 +425,13 @@ function ns.OnTradeSkillShow()
     if not host or not ns.Style then return end
     if not panel then
         Create(host)
+        CreateTab(host)
     elseif panel:GetParent() ~= host then
         panel:SetParent(host)
         Place(host)
+        tab:SetParent(host)
+        tab:ClearAllPoints()
+        tab:SetPoint("TOPLEFT", host, "TOPRIGHT", 2, -14)
     end
     offset = 0
     C_Timer.After(0.3, ns.RefreshProfPanel)
