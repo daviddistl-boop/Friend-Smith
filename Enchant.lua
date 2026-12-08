@@ -33,7 +33,7 @@ local WORDS = {
 }
 
 local function CodeFromName(name)
-    local low = (name or ""):lower()
+    local low = ns.Lower(name)
     for _, w in ipairs(WORDS) do
         for _, word in ipairs(w[2]) do
             if low:find(word, 1, true) then return w[1] end
@@ -178,7 +178,7 @@ function ns.EnchantEffect(id)
     local fromTier = false
     if not amount or not (desc and desc ~= "") then
         -- ohne Beschreibung: Stufe aus dem Namen ("Schwache/Geringe/Große …")
-        local low = (name or ""):lower()
+        local low = ns.Lower(name)
         amount = 3
         for _, t in ipairs(TIERS) do if low:find(t[1], 1, true) then amount = t[2] end end
         fromTier = true
@@ -210,7 +210,7 @@ end
 local function IsKit(itemID)
     local d = ns.ItemData(itemID)
     if not d or not d.name then return false end
-    local low = d.name:lower()
+    local low = ns.Lower(d.name)
     return low:find("armor kit", 1, true) or low:find("rüstungsset", 1, true) or low:find("ruestungsset", 1, true)
 end
 

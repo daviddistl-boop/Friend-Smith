@@ -60,6 +60,18 @@ local function TooltipLines(itemID)
     return out
 end
 
+-- "Benutzen:"-Text eines Gegenstands ohne Praefix und Farbcodes (auch fuer Waffen-/Ruestungsverbesserungen)
+function ns.UseText(itemID)
+    local parts = {}
+    for i, line in ipairs(TooltipLines(itemID)) do
+        line = Plain(line)
+        if i > 1 and USE_PREFIX and line:find(USE_PREFIX, 1, true) then
+            parts[#parts + 1] = (line:gsub("^%s*" .. USE_PREFIX:gsub("%p", "%%%0") .. "%s*", ""))
+        end
+    end
+    return #parts > 0 and table.concat(parts, " ") or nil
+end
+
 -- Zahl direkt vor dem Wert ("gain 12 Stamina", "erhaltet 12 Ausdauer"), sonst die naechste danach
 local function AmountNear(text, pos)
     local before = text:sub(1, pos - 1):match("(%d+)%s*$")

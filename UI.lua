@@ -342,6 +342,7 @@ local profEntries = {}
 local stockEntries = {}
 local reqEntries = {}
 local foodGroups = {}
+local boostGroups = {}
 
 local Rebuild, RenderList, RenderDetail, CreateUI
 
@@ -432,6 +433,14 @@ function Rebuild()
             if selKey and EntryKey(e) == selKey then selEntry = e end
         end
     end
+    boostGroups = ns.BoostList and ns.BoostList() or {}
+    counts.boost = 0
+    for _, g in ipairs(boostGroups) do
+        counts.boost = counts.boost + #g.items
+        for _, e in ipairs(g.items) do
+            if selKey and EntryKey(e) == selKey then selEntry = e end
+        end
+    end
     wipe(reqEntries)
     for _, r in ipairs(ns.OpenRequests()) do
         local e = { request = true, r = r, itemID = r.item, crafters = {} }
@@ -503,7 +512,7 @@ function Rebuild()
     if not selEntry then selKey = nil end
 
     local groups, order = {}, {}
-    local grouped = view ~= "food" and view ~= "requests" and view ~= "stock" and view ~= "profs" and view ~= "feed" and view ~= "helpers" and view ~= "ench"
+    local grouped = view ~= "food" and view ~= "requests" and view ~= "stock" and view ~= "profs" and view ~= "feed" and view ~= "helpers" and view ~= "ench" and view ~= "boost"
     for _, e in ipairs(grouped and results or {}) do
         if InView(e, view) and Matches(e) then
             local keys
@@ -586,6 +595,22 @@ function Rebuild()
             end
         end
     end
+    if view == "boost" then
+        for _, g in ipairs(boostGroups) do
+            local items = {}
+            for _, e in ipairs(g.items) do
+                if Matches(e) then items[#items + 1] = e end
+            end
+            if #items > 0 then
+                local ck = "boost:" .. g.cat
+                local closed = ns.S.collapsed[ck]
+                flat[#flat + 1] = { kind = "h", food = true, label = g.label, ck = ck, n = #items, closed = closed }
+                if not closed then
+                    for _, e in ipairs(items) do flat[#flat + 1] = { kind = "i", e = e } end
+                end
+            end
+        end
+    end
     if view == "food" then
         for _, g in ipairs(foodGroups) do
             local items = {}
@@ -648,6 +673,8 @@ function Rebuild()
                 or L["Your guild hasn't set any stock targets yet.\n\nThe guild master and officers can set\nminimum amounts for the guild bank here."])
         elseif view == "requests" then
             list.empty:SetText(L["No open mat requests in your guild.\n\nIn the details of an upgrade you can\nask your guild for missing mats."])
+        elseif view == "boost" then
+            list.empty:SetText(L["Nobody known can craft armor or weapon improvements yet.\n\nBlacksmiths, leatherworkers, enchanters and engineers:\nopen your profession window once and sync."])
         elseif view == "food" then
             list.empty:SetText(L["No buff food known yet.\n\nOpen the cooking window once on each\nof your cooks and sync with your guild."])
         elseif view == "help" then
@@ -920,6 +947,7 @@ local NAV = {
     { view = "feed", label = L["Guild feed"], icon = "Interface\\Icons\\INV_Scroll_03" },
     { view = "helpers", label = L["Helpers"], icon = "Interface\\Icons\\Spell_Holy_Heal" },
     { view = "ench", label = L["Enchanting"], icon = "Interface\\Icons\\Trade_Engraving" },
+    { view = "boost", label = L["Improvements"], icon = "Interface\\Icons\\INV_Stone_SharpeningStone_01" },
 }
 
 local function CreateSidebar()
@@ -967,6 +995,7 @@ local function CreateSidebar()
     AddTooltip(sidebar.nav[2], L["I can craft"], L["Who you can craft something better for with your professions – your alts and your guild."])
     AddTooltip(sidebar.nav[3], L["Guild & friends"], L["Everything anyone in your guild or among your friends can craft for anyone."])
     AddTooltip(sidebar.nav[10], L["Enchanting"], L["Unenchanted gear and which enchants or armor kits your guild can make for it – plus spare gear an enchanter could turn into mats others need."])
+    AddTooltip(sidebar.nav[11], L["Improvements"], L["Who in your guild can make armor kits, sharpening stones, weightstones, weapon oils, scopes and other armor or weapon improvements."])
     AddTooltip(sidebar.nav[9], L["Helpers"], L["Who is happy to help with what – and who is new in the guild."])
     AddTooltip(sidebar.nav[8], L["Guild feed"], L["Nice moments in your guild: profession steps, level milestones, finished mat requests and thank-yous."])
     AddTooltip(sidebar.nav[7], L["Profession help"], L["Who is leveling a profession and which mats they need for the next big step."])
@@ -994,13 +1023,15 @@ local function ShowFoodTooltip(owner, e)
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
     GameTooltip:SetHyperlink("item:" .. e.itemID)
     GameTooltip:AddLine(" ")
-    if e.rank == 1 then
+    if e.boost then
+        if e.text then GameTooltip:AddLine(e.text, 0.36, 0.86, 0.42, true) end
+    elseif e.rank == 1 then
         GameTooltip:AddLine(string.format(L["Best %s food you can get (%s)"], e.label, ns.FoodValueText(e)), 1, 0.82, 0.25, true)
     else
         local bd = ns.ItemData(e.best.itemID)
         GameTooltip:AddLine(string.format(L["Better: %s (%s) by %s"], bd and bd.name or "?", ns.FoodValueText(e.best), CrafterNames(e.best.crafters)), 1, 1, 1, true)
     end
-    GameTooltip:AddLine(L["Cooked by: "] .. CrafterNames(e.crafters), 1, 1, 1, true)
+    GameTooltip:AddLine((e.boost and L["Crafted by: "] or L["Cooked by: "]) .. CrafterNames(e.crafters), 1, 1, 1, true)
     GameTooltip:AddLine(L["Click: details · Shift-click: link"], 0.6, 0.6, 0.6)
     GameTooltip:Show()
 end
@@ -1926,6 +1957,7 @@ local function CreateFoodView(parent)
     fd.meta:SetPoint("RIGHT", -18, 0)
 
     local bl = SectionLabel(fd, L["WELL FED"])
+    fd.lblEffect = bl
     bl:SetPoint("TOPLEFT", 18, -96)
     local box = Panel(fd, C.panel2)
     box:SetPoint("TOPLEFT", 18, -110)
@@ -1942,12 +1974,14 @@ local function CreateFoodView(parent)
     if fd.text.SetMaxLines then fd.text:SetMaxLines(4) end
 
     local cl = SectionLabel(fd, L["BEST IN CATEGORY"])
+    fd.lblBest = cl
     cl:SetPoint("TOPLEFT", 18, -194)
     fd.best = Text(fd, 12)
     fd.best:SetPoint("TOPLEFT", 18, -210)
     fd.best:SetPoint("RIGHT", -18, 0)
 
     local hl = SectionLabel(fd, L["COOKED BY"])
+    fd.lblCrafters = hl
     hl:SetPoint("TOPLEFT", 18, -250)
     fd.crafters = {}
     for i = 1, MAX_CRAFTER_ROWS do
@@ -1967,7 +2001,8 @@ local function CreateFoodView(parent)
             local e = selEntry
             if not e or not self.key then return end
             local d = ns.ItemData(e.itemID)
-            Whisper(self.key, ns.Subst(L["Hi! Could you cook me some {item}? I'll bring the mats."], { item = d and d.link or L["the item"] }))
+            Whisper(self.key, ns.Subst(e.boost and L["Hi! Could you craft me {item}? I'll bring the mats."]
+                or L["Hi! Could you cook me some {item}? I'll bring the mats."], { item = d and d.link or L["the item"] }))
         end)
         fd.crafters[i] = r
     end
@@ -1992,8 +2027,11 @@ local function RenderFood(e)
     fd.text:SetText(e.text or "")
     fd.amount:SetText(ns.FoodValueText(e))
     fd.rank:SetText(e.rank == 1 and L["BEST"] or string.format(L["RANK %d"], e.rank))
+    fd.lblEffect:SetText(e.boost and L["EFFECT"] or L["WELL FED"])
+    fd.lblBest:SetText(e.boost and L["STRONGEST OF THIS KIND"] or L["BEST IN CATEGORY"])
+    fd.lblCrafters:SetText(e.boost and L["CRAFTED BY"] or L["COOKED BY"])
     if e.rank == 1 then
-        fd.best:SetText("|cffffd140" .. L["This is the best food in this category."] .. "|r")
+        fd.best:SetText("|cffffd140" .. (e.boost and L["This is the strongest your guild can make of this kind."] or L["This is the best food in this category."]) .. "|r")
     else
         local bd = ns.ItemData(e.best.itemID)
         fd.best:SetText((bd and bd.name or "?") .. "  |cff5cdb6b" .. ns.FoodValueText(e.best) .. "|r  ·  " .. CrafterNames(e.best.crafters))
@@ -3157,6 +3195,8 @@ SlashCmdList.FRIENDSMITH = function(msg)
         ns.OpenUI("ench")
     elseif msg == "feed" then
         ns.OpenUI("feed")
+    elseif msg == "improvements" or msg == "boost" or msg == "verbesserungen" then
+        ns.OpenUI("boost")
     elseif msg == "milestones" or msg == "meilensteine" then
         ns.S.feedEvents = not (ns.S.feedEvents ~= false)
         ns.Print(ns.S.feedEvents and L["Your milestones are shared in the guild feed."] or L["Your milestones are no longer shared."])
@@ -3200,6 +3240,7 @@ SlashCmdList.FRIENDSMITH = function(msg)
         ns.Print(L["/fsmith settings – open the settings"])
         ns.Print(L["/fsmith helpers – who is happy to help with what"])
         ns.Print(L["/fsmith ench – enchants for your gear and spare gear to disenchant"])
+        ns.Print(L["/fsmith improvements – who can make armor kits, stones, oils and scopes"])
         ns.Print(L["/fsmith profile – set up your helper profile"])
         ns.Print(L["/fsmith cleanup – remove old data now"])
         ns.Print(L["/fsmith stock – open the guild stock"])

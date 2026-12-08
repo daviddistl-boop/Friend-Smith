@@ -20,6 +20,11 @@ local function NoSlot(loc)
 end
 ns.NoSlot = NoSlot
 
+-- Nur A-Z klein machen: string.lower kann je nach Spracheinstellung UTF-8-Umlaute zerstoeren
+function ns.Lower(t)
+    return (tostring(t or ""):gsub("[A-Z]", function(c) return string.char(c:byte() + 32) end))
+end
+
 local DEFAULTS = {
     minDiff    = 1,     -- mindestens so viele Itemlevel (bzw. Prozent bei Spec-Bewertung) besser
     useStats   = true,  -- nach Werten der Spezialisierung bewerten, sobald Talente verteilt sind

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.17.0
+- **New view "Improvements":** see who in your guild (and among your friends) can make armor kits, shield spikes,
+  spurs, sharpening stones, weightstones, weapon oils, scopes and counterweights – strongest first, with the effect
+  and a whisper button for every crafter. Also via `/fsmith improvements`. Crafters show up once they have opened
+  their profession window.
+- Fixed: name matching (e.g. "Rüstungsset") could break on umlauts depending on the client's language settings.
+
 ## 0.16.2
 - The Friendsmith panel at the profession window can now be closed with the X in its top right corner. While it is
   closed, a small "Friendsmith" button at the profession window brings it back.
